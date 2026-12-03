@@ -1,0 +1,219 @@
+@startuml TicketFlow.ClassDiagram
+title Class Diagram — TicketFlow
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide circle
+
+' ==================== Перечисления ====================
+package "Domain.Enums" <<Frame>> {
+    enum UserRole {
+        Customer
+        Agent
+        Admin
+    }
+    enum TicketStatus {
+        New
+        InProgress
+        OnHold
+        Resolved
+        Closed
+    }
+    enum Priority {
+        Low
+        Medium
+        High
+        Critical
+    }
+    enum TicketCategory {
+        Hardware
+        Software
+        Network
+        Account
+        Other
+    }
+}
+
+' ==================== Сущности ====================
+package "Domain.Entities" <<Frame>> {
+    interface IEntity {
+        +Id : Guid
+    }
+    class User {
+        +Id : Guid {init}
+        +Login : string
+        +PasswordHash : string
+        +FullName : string
+        +Email : string
+        +Role : UserRole
+        +CreatedAt : DateTime {init}
+        +User()
+        +User(login, hash, name, email, role)
+        +ToString() : string
+    }
+    class Ticket {
+        +Id : Guid {init}
+        +Number : int
+        +Title : string
+        +Description : string
+        +Category : TicketCategory
+        +Priority : Priority
+        +Status : TicketStatus
+        +CustomerId : Guid
+        +AssigneeId : Guid?
+        +CreatedAt : DateTime {init}
+        +UpdatedAt : DateTime
+        +ClosedAt : DateTime?
+        +Touch()
+        +ToString() : string
+    }
+    class Comment {
+        +Id : Guid {init}
+        +TicketId : Guid
+        +AuthorId : Guid
+        +Text : string
+        +CreatedAt : DateTime {init}
+        +ToString() : string
+    }
+    User ..|> IEntity
+    Ticket ..|> IEntity
+    Comment ..|> IEntity
+}
+
+' ==================== Хранилище ====================
+package "Storage" <<Frame>> {
+    interface "IRepository<T>" as IRepo <<T : IEntity>> {
+        +Add(entity)
+        +GetAll() : IReadOnlyList<T>
+        +GetById(id) : T?
+        +Update(entity)
+        +Delete(id) : bool
+        +Save()
+    }
+    class "JsonRepository<T>" as JsonRepo {
+        -filePath : string
+        -items : List<T>
+        +JsonRepository(filePath)
+        +Add/Update/Delete/Save
+        -Load() : List<T>
+    }
+    JsonRepo ..|> IRepo
+
+    class DataContext {
+        +Users : IRepository<User>
+        +Tickets : IRepository<Ticket>
+        +Comments : IRepository<Comment>
+        +DataDirectory : string
+        +DataContext(dir)
+        +NextTicketNumber() : int
+    }
+    DataContext "1" *-- "1" JsonRepo : Users
+    DataContext "1" *-- "1" JsonRepo : Tickets
+    DataContext "1" *-- "1" JsonRepo : Comments
+}
+
+' ==================== Сервисы ====================
+package "Services" <<Frame>> {
+    class AuthService {
+        -context : DataContext
+        +Register(login, pwd, name, email, role) : User
+        +Login(login, pwd) : User?
+        {static} +HashPassword(pwd) : string
+    }
+    class UserService {
+        -context : DataContext
+        +GetAll() / GetById / FindByLogin / GetByRole
+        +UpdateRole / UpdateFullName / UpdateEmail
+        +Delete(id) : bool
+    }
+    class TicketService {
+        -context : DataContext
+        +Create(...) : Ticket
+        +GetForUser(user) : IReadOnlyList<Ticket>
+        +Search(keyword) : IReadOnlyList<Ticket>
+        +Search(status) : IReadOnlyList<Ticket>
+        +Search(priority) : IReadOnlyList<Ticket>
+        +AssignTo(id, agent)
+        +ChangeStatus(id, status)
+        +Delete(id)
+    }
+    class CommentService {
+        -context : DataContext
+        +Add(ticketId, authorId, text) : Comment
+        +GetForTicket(id) : IReadOnlyList<Comment>
+    }
+    class ReportService {
+        -context : DataContext
+        +CountByStatus() : Dictionary<TicketStatus,int>
+        +CountByPriority() : Dictionary<Priority,int>
+        +CountByCategory() : Dictionary<TicketCategory,int>
+        +AverageResolutionTime() : TimeSpan?
+        +TopAgents(n) : List<(User,int)>
+    }
+    AuthService     o-- DataContext
+    UserService     o-- DataContext
+    TicketService   o-- DataContext
+    CommentService  o-- DataContext
+    ReportService   o-- DataContext
+}
+
+' ==================== UI ====================
+package "UI" <<Frame>> {
+    class AppContext {
+        +Data : DataContext
+        +Auth : AuthService
+        +Users : UserService
+        +Tickets : TicketService
+        +Comments : CommentService
+        +Reports : ReportService
+        +CurrentUser : User?
+    }
+    abstract class MenuScreen {
+        #App : AppContext
+        +Title : string {abstract}
+        +Render() {virtual}
+        #MenuItems() : IReadOnlyList<string> {abstract}
+        #HandleChoice(int) {abstract}
+        #OnExit() {virtual}
+    }
+    class LoginScreen
+    class CustomerMenu
+    class AgentMenu
+    class AdminMenu
+
+    MenuScreen <|-- LoginScreen
+    MenuScreen <|-- CustomerMenu
+    MenuScreen <|-- AgentMenu
+    MenuScreen <|-- AdminMenu
+
+    class MenuRouter {
+        -app : AppContext
+        +Run()
+    }
+    class ConsoleHelper <<static>>
+    class InputValidator <<static>>
+    class TicketListScreen <<static>>
+    class TicketDetailScreen <<static>>
+
+    AppContext o-- DataContext
+    AppContext o-- AuthService
+    AppContext o-- UserService
+    AppContext o-- TicketService
+    AppContext o-- CommentService
+    AppContext o-- ReportService
+    MenuRouter o-- AppContext
+    MenuScreen o-- AppContext
+}
+
+' ==================== Связи между слоями ====================
+User "1" -- "0..*" Ticket : "Customer создаёт >"
+User "0..1" -- "0..*" Ticket : "Agent назначен >"
+Ticket "1" *-- "0..*" Comment : "содержит >"
+User "1" -- "0..*" Comment : "автор >"
+
+Ticket --> TicketStatus
+Ticket --> Priority
+Ticket --> TicketCategory
+User --> UserRole
+
+@enduml

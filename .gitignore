@@ -1,0 +1,24 @@
+## .NET build outputs
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userprefs
+
+## IDE
+.vs/
+.vscode/
+.idea/
+*.swp
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Локальные данные приложения (раскомментировать, чтобы исключить из коммита)
+# data/*.json
+
+## Сгенерированные диаграммы
+docs/diagrams/*.png
+docs/diagrams/*.svg

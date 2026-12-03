@@ -1,0 +1,77 @@
+@startuml TicketFlow.UseCaseDiagram
+title Use Case Diagram — TicketFlow
+
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+
+actor "Клиент\n(Customer)" as Customer
+actor "Агент техподдержки\n(Agent)" as Agent
+actor "Администратор\n(Admin)" as Admin
+
+rectangle "TicketFlow" {
+    usecase "Регистрация" as UC_Register
+    usecase "Авторизация" as UC_Login
+
+    package "Заявки клиента" {
+        usecase "Создать заявку" as UC_CreateTicket
+        usecase "Просмотреть свои заявки" as UC_MyTickets
+        usecase "Отслеживать статус" as UC_Track
+        usecase "Добавить комментарий" as UC_AddComment
+    }
+
+    package "Работа агента" {
+        usecase "Просмотреть новые заявки" as UC_NewTickets
+        usecase "Назначить заявку себе" as UC_Assign
+        usecase "Сменить статус" as UC_ChangeStatus
+        usecase "Ответить комментарием" as UC_Reply
+        usecase "Закрыть заявку" as UC_Close
+        usecase "Поиск/фильтрация" as UC_Search
+    }
+
+    package "Администрирование" {
+        usecase "Управление пользователями\n(CRUD)" as UC_ManageUsers
+        usecase "Сменить роль" as UC_ChangeRole
+        usecase "Удалить пользователя" as UC_DeleteUser
+        usecase "Управлять заявками" as UC_ManageTickets
+        usecase "Отчёты по статусам" as UC_RepStatus
+        usecase "Отчёты по приоритетам" as UC_RepPriority
+        usecase "Отчёт: эффективность агентов" as UC_RepAgents
+    }
+}
+
+' ==================== Связи актор → UC ====================
+Customer --> UC_Register
+Customer --> UC_Login
+Customer --> UC_CreateTicket
+Customer --> UC_MyTickets
+Customer --> UC_Track
+Customer --> UC_AddComment
+
+Agent --> UC_Login
+Agent --> UC_NewTickets
+Agent --> UC_Assign
+Agent --> UC_ChangeStatus
+Agent --> UC_Reply
+Agent --> UC_Close
+Agent --> UC_Search
+Agent --> UC_AddComment
+
+Admin --> UC_Login
+Admin --> UC_ManageUsers
+Admin --> UC_ChangeRole
+Admin --> UC_DeleteUser
+Admin --> UC_ManageTickets
+Admin --> UC_RepStatus
+Admin --> UC_RepPriority
+Admin --> UC_RepAgents
+Admin --> UC_Search
+
+' ==================== include / extend ====================
+UC_ManageUsers ..> UC_ChangeRole : <<include>>
+UC_ManageUsers ..> UC_DeleteUser : <<include>>
+UC_Close ..> UC_ChangeStatus : <<extend>>
+UC_Reply ..> UC_AddComment : <<extend>>
+UC_Track ..> UC_MyTickets : <<extend>>
+
+@enduml

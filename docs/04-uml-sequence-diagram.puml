@@ -1,0 +1,107 @@
+@startuml TicketFlow.SequenceDiagram
+title Sequence Diagrams — TicketFlow
+
+skinparam shadowing false
+skinparam sequenceArrowThickness 1
+
+' ===================================================================
+' Сценарий 1. Клиент создаёт заявку
+' ===================================================================
+mainframe == Сценарий 1. Клиент создаёт новую заявку ==
+
+actor Customer as C
+participant "LoginScreen" as LS
+participant "AuthService" as AS
+participant "MenuRouter" as MR
+participant "CustomerMenu" as CM
+participant "TicketService" as TS
+participant "DataContext" as DC
+participant "JsonRepository<Ticket>" as JR
+database "tickets.json" as DB
+
+C -> LS : Логин/пароль
+activate LS
+LS -> AS : Login(login, password)
+activate AS
+AS -> AS : HashPassword(password)
+AS --> LS : User
+deactivate AS
+LS -> MR : CurrentUser = user
+deactivate LS
+
+MR -> CM : new CustomerMenu(app)
+activate CM
+C -> CM : "1. Создать заявку"
+CM -> CM : Ввод title/description/category/priority
+
+CM -> TS : Create(title, desc, cat, pri, customerId)
+activate TS
+TS -> DC : NextTicketNumber()
+DC --> TS : N
+TS -> TS : new Ticket(...)
+TS -> JR : Add(ticket)
+activate JR
+JR -> DB : WriteAllText(JSON)
+JR --> TS : ok
+deactivate JR
+TS --> CM : Ticket
+deactivate TS
+
+CM --> C : "Заявка #N создана"
+deactivate CM
+
+' ===================================================================
+' Сценарий 2. Агент решает заявку
+' ===================================================================
+newpage == Сценарий 2. Агент берёт заявку и решает её ==
+
+actor Agent as A
+participant "AgentMenu" as AM
+participant "TicketService" as TS2
+participant "CommentService" as CS
+participant "DataContext" as DC2
+participant "JsonRepository<Ticket>" as JRT
+participant "JsonRepository<Comment>" as JRC
+
+A -> AM : "1. Все новые заявки"
+activate AM
+AM -> TS2 : Search(TicketStatus.New)
+activate TS2
+TS2 --> AM : List<Ticket>
+deactivate TS2
+AM --> A : таблица заявок
+
+A -> AM : "5. Назначить заявку себе" + №
+AM -> TS2 : AssignTo(ticketId, agent.Id)
+activate TS2
+TS2 -> TS2 : Status = InProgress, Touch()
+TS2 -> JRT : Update(ticket)
+activate JRT
+JRT -> JRT : Save()
+JRT --> TS2 : ok
+deactivate JRT
+TS2 --> AM : ok
+deactivate TS2
+
+A -> AM : "7. Добавить комментарий"
+AM -> CS : Add(ticketId, agent.Id, "Решено: ...")
+activate CS
+CS -> JRC : Add(comment)
+activate JRC
+JRC --> CS : ok
+deactivate JRC
+CS -> JRT : Update(ticket) -- Touch()
+CS --> AM : Comment
+deactivate CS
+
+A -> AM : "6. Сменить статус → Resolved"
+AM -> TS2 : ChangeStatus(ticketId, Resolved)
+activate TS2
+TS2 -> JRT : Update(ticket)
+TS2 --> AM : ok
+deactivate TS2
+
+AM --> A : "Статус изменён"
+deactivate AM
+
+@enduml
